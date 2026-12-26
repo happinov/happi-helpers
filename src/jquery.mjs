@@ -31,7 +31,7 @@ export default ($)=> {
 	}
 
 	$.fn.setDisabled = function(value) {
-		this.prop('disabled', !!value)
+		this.prop('disabled', !!(value ?? true))
 	}
 
 	$.fn.replaceClass = function(removed,added) {
