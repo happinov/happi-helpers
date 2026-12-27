@@ -1,0 +1,85 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+
+	// Only checks code style, the typescript compiler takes care of the rest.
+	"categories": {
+		"correctness": "off"
+	},
+
+	"plugins": ["typescript", "import"],
+	"jsPlugins": [
+		{"name": "stylistic", "specifier": "@stylistic/eslint-plugin"},
+		{"name": "local", "specifier": "./oxlint/localRules.mjs"}
+	],
+
+	"ignorePatterns": [
+		"build/**",
+		"dist/**",
+		"data/**",
+		"src/public/scripts/polyfill/**"
+	],
+
+	"rules": {
+		// Lines and indentation
+		"stylistic/indent": ["error", "tab", {"SwitchCase": 1, "MemberExpression": "off"}],
+		"stylistic/semi": ["error", "never"],
+		"stylistic/no-extra-semi": "error",
+		"stylistic/eol-last": "error",
+		"stylistic/no-trailing-spaces": "error",
+		"stylistic/no-multiple-empty-lines": ["error", {"max": 2, "maxBOF": 1, "maxEOF": 1}],
+		"stylistic/max-statements-per-line": ["error", {"max": 1}],
+		"stylistic/brace-style": ["error", "1tbs", {"allowSingleLine": false}],
+		"stylistic/nonblock-statement-body-position": ["error", "below"], // No if (a) return
+		"local/case-body-newline": "error", // No case 'a': return
+		"stylistic/operator-linebreak": ["error", "after"],
+		"stylistic/dot-location": ["error", "property"],
+
+		// Functions: (a, b)=> {}, async ()=> {}, function(a) {}
+		"stylistic/arrow-spacing": ["error", {"before": false, "after": true}],
+		"stylistic/arrow-parens": ["error", "always"],
+		"stylistic/space-before-function-paren": ["error", {"anonymous": "never", "named": "never", "asyncArrow": "always", "catch": "never"}],
+		"stylistic/function-call-spacing": ["error", "never"],
+
+		// Types: name:string, optional?:string
+		"stylistic/type-annotation-spacing": ["error", {"before": false, "after": false}],
+		"stylistic/type-generic-spacing": "error",
+		"stylistic/member-delimiter-style": ["error", {
+			"multiline": {"delimiter": "comma", "requireLast": true},
+			"singleline": {"delimiter": "comma", "requireLast": false}
+		}],
+
+		// Imports: import { type Name } from 'module'
+		"typescript/consistent-type-imports": ["error", {"fixStyle": "inline-type-imports"}],
+		"import/consistent-type-specifier-style": ["error", "prefer-inline"],
+
+		// Objects and arrays: { key: value }, [a, b]
+		"stylistic/object-curly-spacing": ["error", "always"],
+		"stylistic/array-bracket-spacing": ["error", "never"],
+		"stylistic/key-spacing": ["error", {
+			"beforeColon": false,
+			"afterColon": true,
+			"ignoredNodes": ["TSTypeLiteral", "TSInterfaceBody", "ClassBody"] // Handled by type-annotation-spacing.
+		}],
+		"stylistic/comma-dangle": ["error", {
+			"arrays": "always-multiline",
+			"objects": "always-multiline",
+			"imports": "always-multiline",
+			"exports": "always-multiline",
+			"functions": "ignore"
+		}],
+
+		// Other spacings: f(a, b), if (a) {, } catch(err) {, } catch {
+		"stylistic/comma-spacing": ["error", {"before": false, "after": true}],
+		"stylistic/keyword-spacing": "error",
+		"stylistic/space-before-blocks": "error",
+		"stylistic/space-in-parens": ["error", "never"],
+		"stylistic/template-curly-spacing": ["error", "never"],
+		"stylistic/spaced-comment": ["error", "always"],
+		"stylistic/no-multi-spaces": ["error", {"exceptions": {"VariableDeclarator": true}}],
+
+		// Syntax
+		"stylistic/quotes": ["error", "single", {"avoidEscape": true, "allowTemplateLiterals": "always"}],
+		"no-var": "error",
+		"prefer-const": "error"
+	}
+}

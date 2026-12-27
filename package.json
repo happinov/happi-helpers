@@ -15,9 +15,17 @@
     "./randomUUID": "./src/randomUUID.mjs",
     "./querystring": "./src/querystring.mjs"
   },
+  "scripts": {
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix"
+  },
   "dependencies": {
     "debug": "^4.4.0",
     "lodash": "^4.17.21"
+  },
+  "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.1.1",
+    "oxlint": "^1.99.0"
   },
   "author": "Happinov",
   "license": "UNLICENSED"

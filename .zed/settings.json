@@ -1,0 +1,13 @@
+{
+	// Requires the "Oxc" extension.
+	"languages": {
+		"TypeScript": {
+			"format_on_save": "on",
+			"formatter": [{"code_action": "source.fixAll.oxc"}]
+		},
+		"JavaScript": {
+			"format_on_save": "on",
+			"formatter": [{"code_action": "source.fixAll.oxc"}]
+		}
+	}
+}
