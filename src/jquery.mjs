@@ -8,13 +8,15 @@ function asArray(value) {
 }
 
 function defer(callback) {
-	setTimeout(callback,0)
+	setTimeout(callback, 0)
 }
 
 export default ($)=> {
 	$.fn.isChecked = function() {
 		let result = true
-		this.each(function() {result &&= this.checked})
+		this.each(function() {
+			result &&= this.checked
+		})
 		return result
 	}
 
@@ -23,7 +25,7 @@ export default ($)=> {
 			this.checked = value ?? true
 
 			// We must fire a change event because programmatically changing checkboxes doesn't do it natively.
-			this.dispatchEvent(new Event('change',{
+			this.dispatchEvent(new Event('change', {
 				target: this,
 				srcElement: this,
 			}))
@@ -34,7 +36,7 @@ export default ($)=> {
 		this.prop('disabled', !!(value ?? true))
 	}
 
-	$.fn.replaceClass = function(removed,added) {
+	$.fn.replaceClass = function(removed, added) {
 		this.each(function() {
 			this.classList.remove(...asArray(removed))
 			this.classList.add(...asArray(added))
@@ -42,13 +44,13 @@ export default ($)=> {
 	}
 
 	$.fn.setHidden = function(flag) {
-		this.each(function (){
-			this.classList.toggle('hidden',flag??true)
+		this.each(function() {
+			this.classList.toggle('hidden', flag??true)
 		})
 	}
 
 	$.fn.showFlex = function() {
-		this.css('display','flex')
+		this.css('display', 'flex')
 	}
 
 	$.fn.selectedVal = function() {
@@ -59,7 +61,7 @@ export default ($)=> {
 		this.each(function() {
 			// defer execution to allow potential page update to be applied.
 			defer(()=> {
-				$(this).animate({scrollTop: this.scrollHeight},duration??200)
+				$(this).animate({ scrollTop: this.scrollHeight }, duration??200)
 			})
 		})
 	}

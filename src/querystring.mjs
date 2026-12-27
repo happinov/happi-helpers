@@ -1,5 +1,5 @@
 
-const parameterString = window.location.search.replace(/^\?/,'')
+const parameterString = window.location.search.replace(/^\?/, '')
 const parameters = {}
 
 if (parameterString) {
@@ -7,7 +7,7 @@ if (parameterString) {
 	const searchPattern = /([^&=]+)=?([^&]*)/g
 
 	let match = null
-	while(match = searchPattern.exec(sourceString))
+	while (match = searchPattern.exec(sourceString))
 		parameters[decodeURIComponent(match[1])] = decodeURIComponent(match[2])
 }
 

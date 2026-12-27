@@ -16,7 +16,7 @@ class TimeCache {
 			throw new Error(`Invalid duration: ${this.duration}`)
 	}
 
-	set(key,value) {
+	set(key, value) {
 		this.#cache.set(key, value)
 		this.#startTimer(key)
 		return value
@@ -48,18 +48,18 @@ class TimeCache {
 		}, this.duration))
 	}
 
-	getGenerate(key,generator) {
+	getGenerate(key, generator) {
 		if (this.has(key))
 			return this.get(key)
 
-		return this.set(key,generator())
+		return this.set(key, generator())
 	}
 
-	async getGeneratePromise(key,generator) {
+	async getGeneratePromise(key, generator) {
 		if (this.has(key))
 			return this.get(key)
 
-		return this.set(key,await generator())
+		return this.set(key, await generator())
 	}
 }
 

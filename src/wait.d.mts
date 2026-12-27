@@ -1,2 +1,2 @@
 
-export default function wait(duration?: number): Promise<void>;
+export default function wait(duration?:number):Promise<void>

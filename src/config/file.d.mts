@@ -1,10 +1,10 @@
 
 export interface DefaultValues {
-	[key: string]: any;
+	[key:string]:any,
 }
 
-declare const _default: {
-	readAndUpdate(path: string, defaultValues: DefaultValues): any;
+declare const _default:{
+	readAndUpdate(path:string, defaultValues:DefaultValues):any,
 }
 
-export default _default;
+export default _default

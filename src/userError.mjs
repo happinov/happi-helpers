@@ -4,7 +4,7 @@ class UserError extends Error {
 		return err instanceof UserError
 	}
 
-	constructor(message,details,cause) {
+	constructor(message, details, cause) {
 		super(message)
 
 		this.details = details

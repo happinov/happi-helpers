@@ -6,7 +6,7 @@ import wait from './wait.mjs'
 export default {
 	enableRegisterService(log) {
 		return function(socket, next) {
-			socket.registerService = function(eventName,callback) {
+			socket.registerService = function(eventName, callback) {
 				if (!_.isFunction(callback))
 					throw new Error(`Cannot register service without callback: ${eventName}`)
 
@@ -30,10 +30,10 @@ export default {
 						}
 
 						await wait()
-						doneCallback(null,result)
+						doneCallback(null, result)
 					} catch(err) {
 						if (!UserError.isUserError(err))
-							log.error(`Error during ${eventName}:`,err)
+							log.error(`Error during ${eventName}:`, err)
 						let details = undefined
 
 						// only send error codes to client
@@ -47,14 +47,14 @@ export default {
 							err = 'ERROR'
 						}
 
-						_.defer(()=> doneCallback(err,details))
+						_.defer(()=> doneCallback(err, details))
 					}
 				})
 			}
 
 			socket.registerMultipleServices = function(mapping) {
 				for (const name in mapping)
-					socket.registerService(name,mapping[name])
+					socket.registerService(name, mapping[name])
 			}
 
 			next?.()
