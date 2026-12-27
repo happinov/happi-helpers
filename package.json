@@ -1,6 +1,6 @@
 {
   "name": "happi-helpers",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Common code.",
   "exports": {
     "./wait": "./src/wait.mjs",
