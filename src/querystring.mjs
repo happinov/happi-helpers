@@ -7,7 +7,7 @@ if (parameterString) {
 	const searchPattern = /([^&=]+)=?([^&]*)/g
 
 	let match = null
-	while(match = searchPattern.exec(parameterString))
+	while(match = searchPattern.exec(sourceString))
 		parameters[decodeURIComponent(match[1])] = decodeURIComponent(match[2])
 }
 

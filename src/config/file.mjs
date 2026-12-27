@@ -40,7 +40,7 @@ function assignDefault(target,key,value) {
 	const tokens = key.split('.')
 
 	if (tokens.includes(''))
-		throw new Error('Invalid key:',key)
+		throw new Error(`Invalid key: ${key}`)
 
 	let currentTarget = target
 
