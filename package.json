@@ -18,7 +18,8 @@
   },
   "scripts": {
     "lint": "oxlint",
-    "lint:fix": "oxlint --fix"
+    "lint:fix": "oxlint --fix",
+    "test": "mocha 'tests/**/*Test.mjs'"
   },
   "peerDependencies": {
     "debug": "^4.4.3",
@@ -32,6 +33,8 @@
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.1",
+    "express-session": "^1.19.0",
+    "mocha": "^12.0.3",
     "oxlint": "^1.99.0"
   },
   "author": "Happinov",
