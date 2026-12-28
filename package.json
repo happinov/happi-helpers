@@ -10,6 +10,7 @@
     "./config/env": "./src/config/env.mjs",
     "./config/file": "./src/config/file.mjs",
     "./express/disableCache": "./src/express/disableCache.mjs",
+    "./express/sqliteSessionStore": "./src/express/sqliteSessionStore.mjs",
     "./jquery": "./src/jquery.mjs",
     "./marionette": "./src/marionette.mjs",
     "./randomUUID": "./src/randomUUID.mjs",
@@ -21,7 +22,13 @@
   },
   "peerDependencies": {
     "debug": "^4.4.3",
+    "express-session": "^1.19.0",
     "lodash": "^4.18.1"
+  },
+  "peerDependenciesMeta": {
+    "express-session": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.1",
