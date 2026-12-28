@@ -81,7 +81,7 @@ class ExpressSqliteSessionStore extends Store {
 		this.#stmt = prepare(this.#db, QUERIES)
 
 		this.deleteExpired()
-		setInterval(this.deleteExpired.bind(this), CLEANUP_INTERVAL)
+		setInterval(this.deleteExpired.bind(this), CLEANUP_INTERVAL).unref()
 	}
 
 	// Sessions are disposable so they are not migrated when the schema changes.
