@@ -1,0 +1,202 @@
+
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import Path from 'node:path'
+
+import SqliteDb from 'better-sqlite3'
+
+import Sqlite, { fromBool, fromDate, fromJson, getCurrentTimestamp, isDuplicateError, toDate, toJson } from '../src/sqlite.mjs'
+
+const FIRST_SCRIPT = 'CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT UNIQUE);'
+const SECOND_SCRIPT = 'ALTER TABLE item ADD COLUMN data TEXT;'
+
+describe('Sqlite', ()=> {
+	let folder
+	let schemaFolder
+	let backupFolder
+	let filePath
+
+	function writeScript(name, content) {
+		fs.writeFileSync(Path.join(schemaFolder, name), content)
+	}
+
+	function initialize(logger) {
+		return Sqlite.initialize(filePath, schemaFolder, backupFolder, logger)
+	}
+
+	function insertItem(name) {
+		return Sqlite.run('INSERT INTO item (name) VALUES (?)', name)
+	}
+
+	function listNames() {
+		return Sqlite.allValues('SELECT name AS value FROM item ORDER BY id')
+	}
+
+	function getError(fn) {
+		try {
+			fn()
+		} catch(err) {
+			return err
+		}
+	}
+
+	beforeEach(async ()=> {
+		folder = fs.mkdtempSync(Path.join(os.tmpdir(), 'happi-helpers-test-'))
+		schemaFolder = Path.join(folder, 'schema')
+		backupFolder = Path.join(folder, 'backup')
+		filePath = Path.join(folder, 'main.db')
+		fs.mkdirSync(schemaFolder)
+		fs.mkdirSync(backupFolder)
+		writeScript('0001.sql', FIRST_SCRIPT)
+		await initialize()
+	})
+
+	afterEach(()=> {
+		// Already closed by some tests.
+		try {
+			Sqlite.close()
+		} catch {}
+		fs.rmSync(folder, { recursive: true, force: true })
+	})
+
+	describe('Schema', ()=> {
+		it('should fail when there is no script', async ()=> {
+			fs.rmSync(Path.join(schemaFolder, '0001.sql'))
+			await assert.rejects(initialize(), /No sql script found/)
+		})
+
+		it('should not execute scripts again', async ()=> {
+			insertItem('a')
+			Sqlite.close()
+			await initialize()
+			assert.deepEqual(listNames(), ['a'])
+			assert.deepEqual(fs.readdirSync(backupFolder), [])
+		})
+
+		it('should execute new scripts after creating a backup', async ()=> {
+			insertItem('a')
+			Sqlite.close()
+			writeScript('0002.sql', SECOND_SCRIPT)
+			await initialize()
+
+			assert.deepEqual(Sqlite.get('SELECT * FROM item'), { id: 1, name: 'a', data: null })
+			assert.deepEqual(Sqlite.allValues('SELECT level AS value FROM deployment ORDER BY level'), [1, 2])
+
+			const backups = fs.readdirSync(backupFolder)
+			assert.equal(backups.length, 1)
+			assert.match(backups[0], /^\d{8}-\d{6}-backup-level0001\.db$/)
+
+			const backup = new SqliteDb(Path.join(backupFolder, backups[0]), { readonly: true })
+			assert.deepEqual(backup.prepare('SELECT * FROM item').all(), [{ id: 1, name: 'a' }])
+			backup.close()
+		})
+
+		it('should roll back a script which fails', async ()=> {
+			Sqlite.close()
+			writeScript('0002.sql', 'CREATE TABLE other (id INTEGER); INVALID;')
+			await assert.rejects(initialize(), /syntax error/)
+			assert.equal(Sqlite.exists(`SELECT 1 FROM sqlite_master WHERE name = 'other'`), false)
+			assert.equal(Sqlite.getValue('SELECT MAX(level) AS value FROM deployment'), 1)
+		})
+
+		it('should use the provided logger', async ()=> {
+			const messages = []
+			Sqlite.close()
+			await initialize({ info: (message)=> messages.push(message) })
+			assert.ok(messages.includes('Database is up to date.'))
+		})
+	})
+
+	describe('Queries', ()=> {
+		it('should read rows', ()=> {
+			assert.equal(insertItem('a').lastInsertRowid, 1)
+			insertItem('b')
+
+			assert.deepEqual(Sqlite.get('SELECT * FROM item WHERE id = ?', 2), { id: 2, name: 'b' })
+			assert.equal(Sqlite.get('SELECT * FROM item WHERE id = ?', 3), undefined)
+			assert.equal(Sqlite.getValue('SELECT name AS value FROM item WHERE id = ?', 1), 'a')
+			assert.equal(Sqlite.getValue('SELECT name AS value FROM item WHERE id = ?', 3), undefined)
+			assert.equal(Sqlite.exists('SELECT 1 FROM item WHERE id = ?', 1), true)
+			assert.equal(Sqlite.exists('SELECT 1 FROM item WHERE id = ?', 3), false)
+			assert.deepEqual(Sqlite.all('SELECT id FROM item ORDER BY id'), [{ id: 1 }, { id: 2 }])
+			assert.deepEqual([...Sqlite.iterate('SELECT id FROM item ORDER BY id')], [{ id: 1 }, { id: 2 }])
+			assert.deepEqual(Sqlite.columns('SELECT id, name FROM item').map((column)=> column.name), ['id', 'name'])
+		})
+
+		it('should store undefined as null', ()=> {
+			insertItem(undefined)
+			assert.deepEqual(listNames(), [null])
+		})
+
+		it('should return the result of a transaction', ()=> {
+			assert.equal(Sqlite.transaction(()=> insertItem('a').changes), 1)
+			assert.deepEqual(listNames(), ['a'])
+		})
+
+		it('should roll back a transaction which fails', ()=> {
+			assert.throws(()=> Sqlite.transaction(()=> {
+				insertItem('a')
+				throw new Error('Expected')
+			}), /Expected/)
+			assert.deepEqual(listNames(), [])
+		})
+
+		it('should detect duplicates', ()=> {
+			insertItem('a')
+			assert.equal(isDuplicateError(getError(()=> insertItem('a'))), true)
+			assert.equal(isDuplicateError(getError(()=> Sqlite.run('INSERT INTO item (id) VALUES (1)'))), true)
+			assert.equal(isDuplicateError(getError(()=> Sqlite.run('INVALID'))), false)
+		})
+	})
+
+	describe('Database', ()=> {
+		it('should not reuse statements of the previous database', async ()=> {
+			insertItem('a')
+			assert.deepEqual(listNames(), ['a'])
+			await Sqlite.initialize(':memory:', schemaFolder, backupFolder)
+			assert.deepEqual(listNames(), [])
+		})
+
+		it('should fail when the database is closed', async ()=> {
+			Sqlite.close()
+			assert.throws(()=> listNames(), /not initialized/)
+			await assert.rejects(Sqlite.backup(Path.join(backupFolder, 'copy.db')), /not initialized/)
+		})
+
+		it('should create a backup', async ()=> {
+			insertItem('a')
+			const target = Path.join(backupFolder, 'copy.db')
+			const { remainingPages } = await Sqlite.backup(target)
+			assert.equal(remainingPages, 0)
+
+			const backup = new SqliteDb(target, { readonly: true })
+			assert.equal(backup.prepare('SELECT name FROM item').get().name, 'a')
+			backup.close()
+		})
+	})
+
+	describe('Conversions', ()=> {
+		it('should convert values', ()=> {
+			const isoDate = '2026-12-29T10:00:00.000Z'
+			const date = new Date(isoDate)
+
+			assert.equal(fromBool(true), 1)
+			assert.equal(fromBool(undefined), 0)
+			assert.equal(fromDate(date), isoDate)
+			assert.equal(fromDate(date.getTime()), isoDate)
+			assert.deepEqual(toDate(isoDate), date)
+			assert.equal(toJson({ a: 1 }), '{"a":1}')
+			assert.equal(toJson({ a: 1 }, true), '{\n\t"a": 1\n}')
+			assert.deepEqual(fromJson('{"a":1}'), { a: 1 })
+			assert.match(getCurrentTimestamp(), /^\d{8}-\d{6}$/)
+		})
+
+		it('should ignore missing values', ()=> {
+			for (const convert of [fromDate, toDate, toJson, fromJson]) {
+				assert.equal(convert(undefined), undefined)
+				assert.equal(convert(null), undefined)
+			}
+		})
+	})
+})
