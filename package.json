@@ -6,6 +6,7 @@
     "./wait": "./src/wait.mjs",
     "./userError": "./src/userError.mjs",
     "./socket": "./src/socket.mjs",
+    "./sqlite": "./src/sqlite.mjs",
     "./timeCache": "./src/timeCache.mjs",
     "./config/env": "./src/config/env.mjs",
     "./config/file": "./src/config/file.mjs",
@@ -22,17 +23,22 @@
     "test": "mocha 'tests/**/*Test.mjs'"
   },
   "peerDependencies": {
+    "better-sqlite3": "^13.2.0",
     "debug": "^4.4.3",
     "express-session": "^1.19.0",
     "lodash": "^4.18.1"
   },
   "peerDependenciesMeta": {
+    "better-sqlite3": {
+      "optional": true
+    },
     "express-session": {
       "optional": true
     }
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.1",
+    "better-sqlite3": "^13.2.0",
     "express-session": "^1.19.0",
     "mocha": "^12.0.3",
     "oxlint": "^1.99.0"
