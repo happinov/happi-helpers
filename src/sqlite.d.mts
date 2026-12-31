@@ -24,10 +24,21 @@ export interface RunResult {
 export function getCurrentTimestamp():string
 
 export function fromBool(value:boolean | undefined):0 | 1
+export function toBool(value:number | null | undefined):boolean | undefined
 export function fromDate(value:Date | string | number | null | undefined):string | undefined
 export function toDate(value:string | null | undefined):Date | undefined
 export function toJson(value:any, prettify?:boolean):string | undefined
 export function fromJson(value:string | null | undefined):any
+
+/**
+ * Creates a function which converts the given columns of a row, and leaves the others untouched.
+ * Null values are not converted, and a missing row gives undefined.
+ *
+ * const toUser = rowConverter({ active: toBool, created: toDate, settings: fromJson })
+ * const users = Sqlite.all('SELECT * FROM user').map(toUser)
+ * const user = toUser(Sqlite.get('SELECT * FROM user WHERE id = ?', id))
+ */
+export function rowConverter<T = any>(converters:Record<string, (value:any)=> any>):<R extends object | undefined>(row:R)=> T | Extract<R, undefined>
 
 /** True when the error was raised by a primary key or a unique index. */
 export function isDuplicateError(err:any):boolean

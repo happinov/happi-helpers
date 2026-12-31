@@ -6,7 +6,7 @@ import Path from 'node:path'
 
 import SqliteDb from 'better-sqlite3'
 
-import Sqlite, { SqliteDatabase, fromBool, fromDate, fromJson, getCurrentTimestamp, isDuplicateError, toDate, toJson } from '../src/sqlite.mjs'
+import Sqlite, { SqliteDatabase, fromBool, fromDate, fromJson, getCurrentTimestamp, isDuplicateError, rowConverter, toBool, toDate, toJson } from '../src/sqlite.mjs'
 
 const FIRST_SCRIPT = 'CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT UNIQUE);'
 const SECOND_SCRIPT = 'ALTER TABLE item ADD COLUMN data TEXT;'
@@ -340,6 +340,8 @@ describe('Sqlite', ()=> {
 
 			assert.equal(fromBool(true), 1)
 			assert.equal(fromBool(undefined), 0)
+			assert.equal(toBool(1), true)
+			assert.equal(toBool(0), false)
 			assert.equal(fromDate(date), isoDate)
 			assert.equal(fromDate(date.getTime()), isoDate)
 			assert.deepEqual(toDate(isoDate), date)
@@ -350,10 +352,27 @@ describe('Sqlite', ()=> {
 		})
 
 		it('should ignore missing values', ()=> {
-			for (const convert of [fromDate, toDate, toJson, fromJson]) {
+			for (const convert of [toBool, fromDate, toDate, toJson, fromJson]) {
 				assert.equal(convert(undefined), undefined)
 				assert.equal(convert(null), undefined)
 			}
+		})
+
+		it('should convert rows', ()=> {
+			const convertRow = rowConverter({ active: toBool, date: toDate, data: fromJson })
+			const isoDate = '2026-12-29T10:00:00.000Z'
+			const query = 'SELECT 1 AS id, 0 AS active, ? AS date, ? AS data'
+			const expected = { id: 1, active: false, date: new Date(isoDate), data: { a: 1 } }
+
+			assert.deepEqual(convertRow(Sqlite.get(query, isoDate, '{"a":1}')), expected)
+			assert.deepEqual(Sqlite.all(query, isoDate, '{"a":1}').map(convertRow), [expected])
+		})
+
+		it('should ignore missing rows, columns and values', ()=> {
+			const convertRow = rowConverter({ active: toBool, date: toDate })
+
+			assert.equal(convertRow(Sqlite.get('SELECT 1 WHERE 0')), undefined)
+			assert.deepEqual(convertRow(Sqlite.get('SELECT 1 AS id, NULL AS date')), { id: 1, date: null })
 		})
 	})
 })

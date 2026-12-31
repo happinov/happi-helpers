@@ -103,6 +103,13 @@ export function fromBool(value) {
 	return value ? 1 : 0
 }
 
+export function toBool(value) {
+	if (value == null)
+		return
+
+	return !!value
+}
+
 export function fromDate(value) {
 	if (value == null)
 		return
@@ -135,6 +142,25 @@ export function fromJson(value) {
 		return
 
 	return JSON.parse(value)
+}
+
+// Can be given directly to map(), or used on the result of get() even when there is no row.
+export function rowConverter(converters) {
+	const converterEntries = Object.entries(converters)
+
+	return function convertRow(row) {
+		if (!row)
+			return
+
+		const result = { ...row }
+		for (const [column, convert] of converterEntries) {
+			// Null is kept as is, and columns which were not selected are not added.
+			if (row[column] != null)
+				result[column] = convert(row[column])
+		}
+
+		return result
+	}
 }
 
 export function isDuplicateError(err) {
