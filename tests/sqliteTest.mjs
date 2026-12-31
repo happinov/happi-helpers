@@ -358,6 +358,31 @@ describe('Sqlite', ()=> {
 			}
 		})
 
+		it('should convert the parameters of queries', ()=> {
+			const isoDate = '2026-12-29T10:00:00.000Z'
+			const date = new Date(isoDate)
+			const query = 'SELECT ? AS active, ? AS date'
+			const namedQuery = 'SELECT @active AS active, @date AS date'
+			const expected = { active: 1, date: isoDate }
+
+			assert.deepEqual(Sqlite.get(query, true, date), expected)
+			assert.deepEqual(Sqlite.get(query, [true, date]), expected)
+			assert.deepEqual(Sqlite.get(namedQuery, { active: true, date }), expected)
+			assert.deepEqual(Sqlite.all(query, true, date), [expected])
+			assert.deepEqual([...Sqlite.iterate(query, true, date)], [expected])
+
+			Sqlite.run('INSERT INTO item (id, name) VALUES (?, ?)', true, date)
+			assert.deepEqual(Sqlite.all('SELECT * FROM item'), [{ id: 1, name: isoDate }])
+		})
+
+		it('should not change the other parameters', ()=> {
+			const parameters = { active: false, data: Buffer.from('a') }
+
+			assert.deepEqual(Sqlite.get('SELECT @active AS active, @data AS data', parameters), { active: 0, data: Buffer.from('a') })
+			assert.equal(parameters.active, false)
+			assert.throws(()=> Sqlite.get('SELECT ?', new Map()), TypeError)
+		})
+
 		it('should convert rows', ()=> {
 			const convertRow = rowConverter({ active: toBool, date: toDate, data: fromJson })
 			const isoDate = '2026-12-29T10:00:00.000Z'

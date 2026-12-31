@@ -168,6 +168,37 @@ export function isDuplicateError(err) {
 	return err?.code == 'SQLITE_CONSTRAINT_UNIQUE' || err?.code == 'SQLITE_CONSTRAINT_PRIMARYKEY'
 }
 
+function isPlainObject(value) {
+	if (value == null || typeof value != 'object')
+		return false
+
+	const prototype = Object.getPrototypeOf(value)
+	return prototype === Object.prototype || prototype === null
+}
+
+function toSqliteValue(value) {
+	if (typeof value == 'boolean')
+		return fromBool(value)
+
+	if (value instanceof Date)
+		return fromDate(value)
+
+	return value
+}
+
+// Parameters can be given one by one, in an array, or by name in an object.
+function toSqliteParameter(parameter) {
+	if (Array.isArray(parameter))
+		return parameter.map(toSqliteValue)
+
+	if (isPlainObject(parameter)) {
+		const entries = Object.entries(parameter).map(([name, value])=> [name, toSqliteValue(value)])
+		return Object.fromEntries(entries)
+	}
+
+	return toSqliteValue(parameter)
+}
+
 export class SqliteDatabase {
 	#db
 	#queryCache = new Map()
@@ -264,11 +295,11 @@ export class SqliteDatabase {
 	}
 
 	run(query, ...args) {
-		return this.#measure(query, ()=> this.#getStatement(query).run(...args))
+		return this.#measure(query, ()=> this.#getStatement(query).run(...args.map(toSqliteParameter)))
 	}
 
 	get(query, ...args) {
-		return this.#measure(query, ()=> this.#getStatement(query).get(...args))
+		return this.#measure(query, ()=> this.#getStatement(query).get(...args.map(toSqliteParameter)))
 	}
 
 	getValue(query, ...args) {
@@ -280,7 +311,7 @@ export class SqliteDatabase {
 	}
 
 	all(query, ...args) {
-		return this.#measure(query, ()=> this.#getStatement(query).all(...args))
+		return this.#measure(query, ()=> this.#getStatement(query).all(...args.map(toSqliteParameter)))
 	}
 
 	allValues(query, ...args) {
@@ -289,7 +320,7 @@ export class SqliteDatabase {
 	}
 
 	iterate(query, ...args) {
-		const iterator = this.#getStatement(query).iterate(...args)
+		const iterator = this.#getStatement(query).iterate(...args.map(toSqliteParameter))
 		return this.#slowQueryThreshold == null ? iterator : this.#measureIteration(query, iterator)
 	}
 

@@ -43,7 +43,10 @@ export function rowConverter<T = any>(converters:Record<string, (value:any)=> an
 /** True when the error was raised by a primary key or a unique index. */
 export function isDuplicateError(err:any):boolean
 
-/** Wraps a better-sqlite3 database. Create an instance for each additional database. */
+/**
+ * Wraps a better-sqlite3 database. Create an instance for each additional database.
+ * Booleans and dates given as query parameters are stored like with fromBool and fromDate.
+ */
 export declare class SqliteDatabase {
 	/**
 	 * Opens the database, then executes the new scripts of the schema folder (0000.sql, 0001.sql, etc.).
