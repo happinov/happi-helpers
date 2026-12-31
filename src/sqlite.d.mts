@@ -3,6 +3,16 @@ import { type BackupMetadata, type BackupOptions, type ColumnDefinition } from '
 
 export interface SqliteLogger {
 	info(message:string):any,
+	/** Used for slow queries. They are sent to info when it is missing. */
+	warn?(message:string):any,
+}
+
+export interface SqliteOptions {
+	/**
+	 * Logs the queries and the transactions which take at least this duration, in ms. Nothing is logged by default.
+	 * Only the text of the query is logged, without its parameters.
+	 */
+	slowQueryThreshold?:number,
 }
 
 export interface RunResult {
@@ -30,7 +40,7 @@ export declare class SqliteDatabase {
 	 * Databases sharing a backup folder must have different file names.
 	 * Messages are sent to debug when there is no logger.
 	 */
-	initialize(filePath:string, schemaFolder:string, backupFolder:string, logger?:SqliteLogger):Promise<void>
+	initialize(filePath:string, schemaFolder:string, backupFolder:string, logger?:SqliteLogger, options?:SqliteOptions):Promise<void>
 	close():void
 
 	/** The function must be synchronous. Everything is rolled back if it throws. */

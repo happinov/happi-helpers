@@ -145,6 +145,8 @@ export function isDuplicateError(err) {
 export class SqliteDatabase {
 	#db
 	#queryCache = new Map()
+	#logger = DEFAULT_LOGGER
+	#slowQueryThreshold
 
 	#checkInitialized() {
 		if (!this.#db)
@@ -161,7 +163,58 @@ export class SqliteDatabase {
 		return this.#queryCache.get(query)
 	}
 
-	async initialize(filePath, schemaFolder, backupFolder, logger = DEFAULT_LOGGER) {
+	#logIfSlow(label, duration) {
+		if (duration < this.#slowQueryThreshold)
+			return
+
+		// Parameters are left out because they can contain personal data.
+		const singleLineLabel = label.replace(/\s+/g, ' ').trim()
+		const message = `Slow query (${Math.round(duration)}ms): ${singleLineLabel}`
+		if (this.#logger.warn)
+			this.#logger.warn(message)
+		else
+			this.#logger.info(message)
+	}
+
+	#measure(label, fn) {
+		if (this.#slowQueryThreshold == null)
+			return fn()
+
+		const startTime = performance.now()
+		try {
+			return fn()
+		} finally {
+			// Also reached by queries which fail, for example after waiting for a lock.
+			this.#logIfSlow(label, performance.now() - startTime)
+		}
+	}
+
+	// Only counts the time spent reading rows, not the time spent by the caller between them.
+	*#measureIteration(query, iterator) {
+		let duration = 0
+
+		function readNext() {
+			const startTime = performance.now()
+			try {
+				return iterator.next()
+			} finally {
+				duration += performance.now() - startTime
+			}
+		}
+
+		try {
+			for (let result = readNext(); !result.done; result = readNext())
+				yield result.value
+		} finally {
+			// The database stays locked by the iterator until it is closed, even when the caller stops early.
+			iterator.return()
+			this.#logIfSlow(query, duration)
+		}
+	}
+
+	async initialize(filePath, schemaFolder, backupFolder, logger = DEFAULT_LOGGER, { slowQueryThreshold } = {}) {
+		this.#logger = logger
+		this.#slowQueryThreshold = slowQueryThreshold
 		this.#db = new SqliteDb(filePath)
 		this.#queryCache.clear() // Cached statements belong to the previous database.
 		this.#db.pragma(WAL_MODE)
@@ -179,15 +232,17 @@ export class SqliteDatabase {
 	transaction(fn) {
 		// Don't use a transaction cache because it's too easy to make a mistake when using one.
 		this.#checkInitialized()
-		return this.#db.transaction(fn)()
+		// Measured as a whole because many fast queries, or the commit, can also be slow.
+		const label = fn.name ? `transaction ${fn.name}` : 'transaction'
+		return this.#measure(label, ()=> this.#db.transaction(fn)())
 	}
 
 	run(query, ...args) {
-		return this.#getStatement(query).run(...args)
+		return this.#measure(query, ()=> this.#getStatement(query).run(...args))
 	}
 
 	get(query, ...args) {
-		return this.#getStatement(query).get(...args)
+		return this.#measure(query, ()=> this.#getStatement(query).get(...args))
 	}
 
 	getValue(query, ...args) {
@@ -199,7 +254,7 @@ export class SqliteDatabase {
 	}
 
 	all(query, ...args) {
-		return this.#getStatement(query).all(...args)
+		return this.#measure(query, ()=> this.#getStatement(query).all(...args))
 	}
 
 	allValues(query, ...args) {
@@ -208,7 +263,8 @@ export class SqliteDatabase {
 	}
 
 	iterate(query, ...args) {
-		return this.#getStatement(query).iterate(...args)
+		const iterator = this.#getStatement(query).iterate(...args)
+		return this.#slowQueryThreshold == null ? iterator : this.#measureIteration(query, iterator)
 	}
 
 	columns(query) {
