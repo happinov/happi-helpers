@@ -6,7 +6,7 @@ import Path from 'node:path'
 
 import SqliteDb from 'better-sqlite3'
 
-import Sqlite, { fromBool, fromDate, fromJson, getCurrentTimestamp, isDuplicateError, toDate, toJson } from '../src/sqlite.mjs'
+import Sqlite, { SqliteDatabase, fromBool, fromDate, fromJson, getCurrentTimestamp, isDuplicateError, toDate, toJson } from '../src/sqlite.mjs'
 
 const FIRST_SCRIPT = 'CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT UNIQUE);'
 const SECOND_SCRIPT = 'ALTER TABLE item ADD COLUMN data TEXT;'
@@ -173,6 +173,50 @@ describe('Sqlite', ()=> {
 			const backup = new SqliteDb(target, { readonly: true })
 			assert.equal(backup.prepare('SELECT name FROM item').get().name, 'a')
 			backup.close()
+		})
+	})
+
+	describe('Multiple databases', ()=> {
+		let otherDb
+
+		beforeEach(async ()=> {
+			otherDb = new SqliteDatabase()
+			await otherDb.initialize(Path.join(folder, 'other.db'), schemaFolder, backupFolder)
+		})
+
+		afterEach(()=> {
+			// Already closed by some tests.
+			try {
+				otherDb.close()
+			} catch {}
+		})
+
+		it('should keep data separate when using the same queries', ()=> {
+			const insertQuery = 'INSERT INTO item (name) VALUES (?)'
+			const listQuery = 'SELECT name AS value FROM item'
+			Sqlite.run(insertQuery, 'main')
+			otherDb.run(insertQuery, 'other')
+
+			assert.deepEqual(Sqlite.allValues(listQuery), ['main'])
+			assert.deepEqual(otherDb.allValues(listQuery), ['other'])
+		})
+
+		it('should only roll back the database of the transaction', ()=> {
+			assert.throws(()=> otherDb.transaction(()=> {
+				insertItem('main')
+				otherDb.run('INSERT INTO item (name) VALUES (?)', 'other')
+				throw new Error('Expected')
+			}), /Expected/)
+
+			assert.deepEqual(listNames(), ['main'])
+			assert.equal(otherDb.exists('SELECT 1 FROM item'), false)
+		})
+
+		it('should keep the other databases open when closing one', ()=> {
+			insertItem('main')
+			otherDb.close()
+			assert.throws(()=> otherDb.all('SELECT * FROM item'), /not initialized/)
+			assert.deepEqual(listNames(), ['main'])
 		})
 	})
 
