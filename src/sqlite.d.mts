@@ -22,32 +22,35 @@ export function fromJson(value:string | null | undefined):any
 /** True when the error was raised by a primary key or a unique index. */
 export function isDuplicateError(err:any):boolean
 
-/** Wraps a single better-sqlite3 database, which is shared by all the modules of the application. */
-declare const Sqlite:{
+/** Wraps a better-sqlite3 database. Create an instance for each additional database. */
+export declare class SqliteDatabase {
 	/**
 	 * Opens the database, then executes the new scripts of the schema folder (0000.sql, 0001.sql, etc.).
 	 * An existing database is saved in the backup folder before being updated.
 	 * Messages are sent to debug when there is no logger.
 	 */
-	initialize(filePath:string, schemaFolder:string, backupFolder:string, logger?:SqliteLogger):Promise<void>,
-	close():void,
+	initialize(filePath:string, schemaFolder:string, backupFolder:string, logger?:SqliteLogger):Promise<void>
+	close():void
 
 	/** The function must be synchronous. Everything is rolled back if it throws. */
-	transaction<T>(fn:()=> T):T,
+	transaction<T>(fn:()=> T):T
 
-	run(query:string, ...args:any[]):RunResult,
-	get<T = any>(query:string, ...args:any[]):T | undefined,
-	all<T = any>(query:string, ...args:any[]):T[],
-	iterate<T = any>(query:string, ...args:any[]):IterableIterator<T>,
-	exists(query:string, ...args:any[]):boolean,
-	columns(query:string):ColumnDefinition[],
+	run(query:string, ...args:any[]):RunResult
+	get<T = any>(query:string, ...args:any[]):T | undefined
+	all<T = any>(query:string, ...args:any[]):T[]
+	iterate<T = any>(query:string, ...args:any[]):IterableIterator<T>
+	exists(query:string, ...args:any[]):boolean
+	columns(query:string):ColumnDefinition[]
 
 	/** Returns the column named "value" of the first row. */
-	getValue<T = any>(query:string, ...args:any[]):T | undefined,
+	getValue<T = any>(query:string, ...args:any[]):T | undefined
 	/** Returns the column named "value" of each row. */
-	allValues<T = any>(query:string, ...args:any[]):T[],
+	allValues<T = any>(query:string, ...args:any[]):T[]
 
-	backup(target:string, options?:BackupOptions):Promise<BackupMetadata>,
+	backup(target:string, options?:BackupOptions):Promise<BackupMetadata>
 }
+
+/** Main database, shared by all the modules of the application. */
+declare const Sqlite:SqliteDatabase
 
 export default Sqlite

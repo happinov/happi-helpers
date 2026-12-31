@@ -21,25 +21,6 @@ const INSERT_DEPLOYMENT_LEVEL = 'INSERT INTO deployment (level, date) VALUES (?,
 // Used when the application doesn't provide its own logger.
 const DEFAULT_LOGGER = { info: debug }
 
-let db
-
-const queryCache = new Map()
-
-function checkInitialized() {
-	if (!db)
-		throw new Error('Database was not initialized.')
-}
-
-function getStatement(query) {
-	checkInitialized()
-	if (!queryCache.has(query)) {
-		const statement = db.prepare(query)
-		queryCache.set(query, statement)
-	}
-
-	return queryCache.get(query)
-}
-
 export function getCurrentTimestamp() {
 	// Use base api to avoid moment dependency.
 	const now = new Date()
@@ -159,66 +140,85 @@ export function isDuplicateError(err) {
 	return err?.code == 'SQLITE_CONSTRAINT_UNIQUE' || err?.code == 'SQLITE_CONSTRAINT_PRIMARYKEY'
 }
 
-const Sqlite = {
+export class SqliteDatabase {
+	#db
+	#queryCache = new Map()
+
+	#checkInitialized() {
+		if (!this.#db)
+			throw new Error('Database was not initialized.')
+	}
+
+	#getStatement(query) {
+		this.#checkInitialized()
+		if (!this.#queryCache.has(query)) {
+			const statement = this.#db.prepare(query)
+			this.#queryCache.set(query, statement)
+		}
+
+		return this.#queryCache.get(query)
+	}
+
 	async initialize(filePath, schemaFolder, backupFolder, logger = DEFAULT_LOGGER) {
-		db = new SqliteDb(filePath)
-		queryCache.clear() // Cached statements belong to the previous database.
-		db.pragma(WAL_MODE)
+		this.#db = new SqliteDb(filePath)
+		this.#queryCache.clear() // Cached statements belong to the previous database.
+		this.#db.pragma(WAL_MODE)
 		logger.info(`Initializing database: ${filePath}`)
-		await processSchema(db, schemaFolder, backupFolder, logger)
-	},
+		await processSchema(this.#db, schemaFolder, backupFolder, logger)
+	}
 
 	close() {
-		checkInitialized()
-		queryCache.clear()
-		db.close()
-		db = undefined
-	},
+		this.#checkInitialized()
+		this.#queryCache.clear()
+		this.#db.close()
+		this.#db = undefined
+	}
 
 	transaction(fn) {
 		// Don't use a transaction cache because it's too easy to make a mistake when using one.
-		checkInitialized()
-		return db.transaction(fn)()
-	},
+		this.#checkInitialized()
+		return this.#db.transaction(fn)()
+	}
 
 	run(query, ...args) {
-		return getStatement(query).run(...args)
-	},
+		return this.#getStatement(query).run(...args)
+	}
 
 	get(query, ...args) {
-		return getStatement(query).get(...args)
-	},
+		return this.#getStatement(query).get(...args)
+	}
 
 	getValue(query, ...args) {
-		return Sqlite.get(query, ...args)?.value
-	},
+		return this.get(query, ...args)?.value
+	}
 
 	exists(query, ...args) {
-		return !!Sqlite.get(query, ...args)
-	},
+		return !!this.get(query, ...args)
+	}
 
 	all(query, ...args) {
-		return getStatement(query).all(...args)
-	},
+		return this.#getStatement(query).all(...args)
+	}
 
 	allValues(query, ...args) {
-		const rows = Sqlite.all(query, ...args)
+		const rows = this.all(query, ...args)
 		return rows.map((row)=> row.value)
-	},
+	}
 
 	iterate(query, ...args) {
-		return getStatement(query).iterate(...args)
-	},
+		return this.#getStatement(query).iterate(...args)
+	}
 
 	columns(query) {
-		return getStatement(query).columns()
-	},
+		return this.#getStatement(query).columns()
+	}
 
 	// Asynchronous so that all errors are reported through the promise.
 	async backup(target, options) {
-		checkInitialized()
-		return db.backup(target, options)
-	},
+		this.#checkInitialized()
+		return this.#db.backup(target, options)
+	}
 }
 
-export default Sqlite
+// Main database, shared by all the modules of the application.
+export default new SqliteDatabase()
