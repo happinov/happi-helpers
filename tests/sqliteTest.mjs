@@ -176,6 +176,106 @@ describe('Sqlite', ()=> {
 		})
 	})
 
+	describe('Slow queries', ()=> {
+		const SELECT_ITEMS = 'SELECT name FROM item ORDER BY id'
+
+		let warnings
+
+		async function initializeWithThreshold(slowQueryThreshold) {
+			Sqlite.close()
+			const logger = { info() {}, warn: (message)=> warnings.push(message) }
+			await Sqlite.initialize(filePath, schemaFolder, backupFolder, logger, { slowQueryThreshold })
+		}
+
+		// Durations are removed because they change each time.
+		function getSlowQueries() {
+			return warnings.map((message)=> /^Slow query \(\d+ms\): (.+)$/.exec(message)?.[1])
+		}
+
+		function waitSync(duration) {
+			const endTime = performance.now() + duration
+			while (performance.now() < endTime) {
+				// Blocks the process, as a slow query does.
+			}
+		}
+
+		beforeEach(()=> {
+			warnings = []
+		})
+
+		it('should not log anything by default', async ()=> {
+			await initializeWithThreshold(undefined)
+			insertItem('a')
+			assert.deepEqual([...Sqlite.iterate(SELECT_ITEMS)], [{ name: 'a' }])
+			assert.deepEqual(warnings, [])
+		})
+
+		it('should not log queries below the threshold', async ()=> {
+			await initializeWithThreshold(60*1000)
+			insertItem('a')
+			Sqlite.transaction(()=> insertItem('b'))
+			assert.deepEqual([...Sqlite.iterate(SELECT_ITEMS)], [{ name: 'a' }, { name: 'b' }])
+			assert.deepEqual(warnings, [])
+		})
+
+		it('should log queries without their parameters', async ()=> {
+			await initializeWithThreshold(0)
+			insertItem('secret')
+			Sqlite.get('SELECT id\n\t\tFROM item')
+			Sqlite.all(SELECT_ITEMS)
+			assert.deepEqual(getSlowQueries(), ['INSERT INTO item (name) VALUES (?)', 'SELECT id FROM item', SELECT_ITEMS])
+		})
+
+		it('should log queries which fail', async ()=> {
+			await initializeWithThreshold(0)
+			insertItem('a')
+			assert.equal(isDuplicateError(getError(()=> insertItem('a'))), true)
+			assert.equal(warnings.length, 2)
+		})
+
+		it('should log the whole transaction', async ()=> {
+			await initializeWithThreshold(50)
+			assert.equal(Sqlite.transaction(function importItems() {
+				waitSync(60)
+				return 'result'
+			}), 'result')
+			Sqlite.transaction(()=> waitSync(60))
+			assert.deepEqual(getSlowQueries(), ['transaction importItems', 'transaction'])
+		})
+
+		it('should ignore the time spent by the caller between rows', async ()=> {
+			await initializeWithThreshold(200)
+			insertItem('a')
+			for (const row of Sqlite.iterate(SELECT_ITEMS)) {
+				assert.equal(row.name, 'a')
+				waitSync(250)
+			}
+			assert.deepEqual(warnings, [])
+		})
+
+		it('should release the database when an iteration is stopped', async ()=> {
+			await initializeWithThreshold(0)
+			insertItem('a')
+			insertItem('b')
+			warnings = []
+			for (const row of Sqlite.iterate(SELECT_ITEMS)) {
+				assert.equal(row.name, 'a')
+				break
+			}
+			assert.deepEqual(getSlowQueries(), [SELECT_ITEMS])
+			insertItem('c')
+			assert.deepEqual(listNames(), ['a', 'b', 'c'])
+		})
+
+		it('should use info when the logger has no warn function', async ()=> {
+			const messages = []
+			Sqlite.close()
+			await Sqlite.initialize(filePath, schemaFolder, backupFolder, { info: (message)=> messages.push(message) }, { slowQueryThreshold: 0 })
+			insertItem('a')
+			assert.match(messages.at(-1), /^Slow query .+INSERT INTO item/)
+		})
+	})
+
 	describe('Multiple databases', ()=> {
 		let otherDb
 
