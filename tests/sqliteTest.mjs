@@ -85,7 +85,7 @@ describe('Sqlite', ()=> {
 
 			const backups = fs.readdirSync(backupFolder)
 			assert.equal(backups.length, 1)
-			assert.match(backups[0], /^\d{8}-\d{6}-backup-level0001\.db$/)
+			assert.match(backups[0], /^\d{8}-\d{6}-main-backup-level0001\.db$/)
 
 			const backup = new SqliteDb(Path.join(backupFolder, backups[0]), { readonly: true })
 			assert.deepEqual(backup.prepare('SELECT * FROM item').all(), [{ id: 1, name: 'a' }])
@@ -210,6 +210,19 @@ describe('Sqlite', ()=> {
 
 			assert.deepEqual(listNames(), ['main'])
 			assert.equal(otherDb.exists('SELECT 1 FROM item'), false)
+		})
+
+		it('should create a backup of each database in the same folder', async ()=> {
+			Sqlite.close()
+			otherDb.close()
+			writeScript('0002.sql', SECOND_SCRIPT)
+			await Promise.all([
+				initialize(),
+				otherDb.initialize(Path.join(folder, 'other.db'), schemaFolder, backupFolder),
+			])
+
+			const databaseNames = fs.readdirSync(backupFolder).map((name)=> /^\d{8}-\d{6}-(.+)-backup-level0001\.db$/.exec(name)?.[1])
+			assert.deepEqual(databaseNames.sort(), ['main', 'other'])
 		})
 
 		it('should keep the other databases open when closing one', ()=> {

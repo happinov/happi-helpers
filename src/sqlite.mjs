@@ -63,7 +63,9 @@ async function processSchema(db, scriptFolder, backupFolder, log) {
 	const filesToExecute = fileEntries.filter((entry)=> entry.level > currentLevel)
 
 	if (currentLevel >= 0 && filesToExecute.length > 0) {
-		const filename = `${getCurrentTimestamp()}-backup-level${currentLevel.toString().padStart(4, '0')}.db`
+		// Several databases can share the same backup folder.
+		const databaseName = Path.parse(db.name).name
+		const filename = `${getCurrentTimestamp()}-${databaseName}-backup-level${currentLevel.toString().padStart(4, '0')}.db`
 		log.info(`Backuping current database to: ${filename}`)
 		const backupTarget = Path.join(backupFolder, filename)
 		await db.backup(backupTarget)

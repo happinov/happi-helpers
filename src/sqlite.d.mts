@@ -27,6 +27,7 @@ export declare class SqliteDatabase {
 	/**
 	 * Opens the database, then executes the new scripts of the schema folder (0000.sql, 0001.sql, etc.).
 	 * An existing database is saved in the backup folder before being updated.
+	 * Databases sharing a backup folder must have different file names.
 	 * Messages are sent to debug when there is no logger.
 	 */
 	initialize(filePath:string, schemaFolder:string, backupFolder:string, logger?:SqliteLogger):Promise<void>
