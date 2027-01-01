@@ -13,6 +13,13 @@ export interface SqliteOptions {
 	 * Only the text of the query is logged, without its parameters.
 	 */
 	slowQueryThreshold?:number,
+
+	/**
+	 * Called after each query with its duration, in ms, even when it failed.
+	 * A transaction counts as a single query, so that durations can be added up.
+	 * Must be fast, and must neither throw nor use the database.
+	 */
+	onQuery?(duration:number):void,
 }
 
 export interface RunResult {

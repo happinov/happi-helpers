@@ -204,6 +204,8 @@ export class SqliteDatabase {
 	#queryCache = new Map()
 	#logger = DEFAULT_LOGGER
 	#slowQueryThreshold
+	#onQuery
+	#measureDepth = 0 // Above 1 when a query is executed by a transaction.
 
 	#checkInitialized() {
 		if (!this.#db)
@@ -220,8 +222,12 @@ export class SqliteDatabase {
 		return this.#queryCache.get(query)
 	}
 
+	#isMeasuring() {
+		return this.#slowQueryThreshold != null || this.#onQuery != null
+	}
+
 	#logIfSlow(label, duration) {
-		if (duration < this.#slowQueryThreshold)
+		if (this.#slowQueryThreshold == null || duration < this.#slowQueryThreshold)
 			return
 
 		// Parameters are left out because they can contain personal data.
@@ -234,16 +240,26 @@ export class SqliteDatabase {
 	}
 
 	#measure(label, fn) {
-		if (this.#slowQueryThreshold == null)
+		if (!this.#isMeasuring())
 			return fn()
 
+		this.#measureDepth++
 		const startTime = performance.now()
 		try {
 			return fn()
 		} finally {
 			// Also reached by queries which fail, for example after waiting for a lock.
-			this.#logIfSlow(label, performance.now() - startTime)
+			this.#measureDepth--
+			this.#reportDuration(label, performance.now() - startTime)
 		}
+	}
+
+	#reportDuration(label, duration) {
+		this.#logIfSlow(label, duration)
+
+		// The duration of a transaction already includes the one of its queries.
+		if (this.#measureDepth == 0)
+			this.#onQuery?.(duration)
 	}
 
 	// Only counts the time spent reading rows, not the time spent by the caller between them.
@@ -265,13 +281,14 @@ export class SqliteDatabase {
 		} finally {
 			// The database stays locked by the iterator until it is closed, even when the caller stops early.
 			iterator.return()
-			this.#logIfSlow(query, duration)
+			this.#reportDuration(query, duration)
 		}
 	}
 
-	async initialize(filePath, schemaFolder, backupFolder, logger = DEFAULT_LOGGER, { slowQueryThreshold } = {}) {
+	async initialize(filePath, schemaFolder, backupFolder, logger = DEFAULT_LOGGER, { slowQueryThreshold, onQuery } = {}) {
 		this.#logger = logger
 		this.#slowQueryThreshold = slowQueryThreshold
+		this.#onQuery = onQuery
 		this.#db = new SqliteDb(filePath)
 		this.#queryCache.clear() // Cached statements belong to the previous database.
 		this.#db.pragma(WAL_MODE)
@@ -321,7 +338,7 @@ export class SqliteDatabase {
 
 	iterate(query, ...args) {
 		const iterator = this.#getStatement(query).iterate(...args.map(toSqliteParameter))
-		return this.#slowQueryThreshold == null ? iterator : this.#measureIteration(query, iterator)
+		return this.#isMeasuring() ? this.#measureIteration(query, iterator) : iterator
 	}
 
 	columns(query) {

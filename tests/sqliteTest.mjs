@@ -276,6 +276,50 @@ describe('Sqlite', ()=> {
 		})
 	})
 
+	describe('Query durations', ()=> {
+		const SELECT_ITEMS = 'SELECT name FROM item ORDER BY id'
+
+		let durations
+
+		beforeEach(async ()=> {
+			durations = []
+			Sqlite.close()
+			await Sqlite.initialize(filePath, schemaFolder, backupFolder, undefined, { onQuery: (duration)=> durations.push(duration) })
+		})
+
+		it('should give the duration of each query', ()=> {
+			insertItem('a')
+			Sqlite.get(SELECT_ITEMS)
+			Sqlite.all(SELECT_ITEMS)
+			assert.deepEqual([...Sqlite.iterate(SELECT_ITEMS)], [{ name: 'a' }])
+			assert.equal(durations.length, 4)
+			assert.ok(durations.every((duration)=> duration >= 0))
+		})
+
+		it('should give the duration of queries which fail', ()=> {
+			insertItem('a')
+			assert.equal(isDuplicateError(getError(()=> insertItem('a'))), true)
+			assert.equal(durations.length, 2)
+		})
+
+		it('should only count a transaction once', ()=> {
+			Sqlite.transaction(()=> {
+				insertItem('a')
+				Sqlite.transaction(()=> insertItem('b'))
+				assert.equal([...Sqlite.iterate(SELECT_ITEMS)].length, 2)
+			})
+			assert.equal(durations.length, 1)
+		})
+
+		it('should still count queries after a failed transaction', ()=> {
+			assert.throws(()=> Sqlite.transaction(()=> {
+				throw new Error('Expected')
+			}), /Expected/)
+			insertItem('a')
+			assert.equal(durations.length, 2)
+		})
+	})
+
 	describe('Multiple databases', ()=> {
 		let otherDb
 
