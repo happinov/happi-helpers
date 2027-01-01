@@ -4,6 +4,7 @@
   "description": "Common code.",
   "exports": {
     "./wait": "./src/wait.mjs",
+    "./diskUsage": "./src/diskUsage.mjs",
     "./userError": "./src/userError.mjs",
     "./socket": "./src/socket.mjs",
     "./sqlite": "./src/sqlite.mjs",
