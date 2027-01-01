@@ -1,5 +1,5 @@
 
-import { type SessionData, type Store } from 'express-session'
+import type { SessionData, Store } from 'express-session'
 
 /**
  * Stores the sessions of express-session in a sqlite file, using the sqlite module included in node.

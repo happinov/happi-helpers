@@ -1,5 +1,5 @@
 
-import { type BackupMetadata, type BackupOptions, type ColumnDefinition } from 'better-sqlite3'
+import type { BackupMetadata, BackupOptions, ColumnDefinition } from 'better-sqlite3'
 
 export interface SqliteLogger {
 	info(message:string):any,
