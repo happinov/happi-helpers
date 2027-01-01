@@ -2,7 +2,7 @@
 export interface EnvConfig {
 	[key:string]:{
 		name:string,
-		defaultValue?:any,
+		defaultValue?:any, // ignored for NODE_ENV, which is always 'production' by default.
 		type?:string,
 	},
 }
