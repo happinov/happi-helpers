@@ -48,9 +48,9 @@
 			"singleline": {"delimiter": "comma", "requireLast": false}
 		}],
 
-		// Imports: import { type Name } from 'module'
+		// Imports: import value, { type Name } from 'module', import type { Name } from 'module'
 		"typescript/consistent-type-imports": ["error", {"fixStyle": "inline-type-imports"}],
-		"import/consistent-type-specifier-style": ["error", "prefer-inline"],
+		"import/consistent-type-specifier-style": ["error", "prefer-top-level-if-only-type-imports"], // import { type Name } still loads the module at runtime.
 
 		// Objects and arrays: { key: value }, [a, b]
 		"stylistic/object-curly-spacing": ["error", "always"],
